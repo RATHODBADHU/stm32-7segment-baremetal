@@ -1,0 +1,61 @@
+#include <stdint.h>
+
+#define RCC_AHB2ENR   (*(volatile uint32_t*)0x4002104C)
+#define GPIOB_MODER   (*(volatile uint32_t*)0x48000400)
+#define GPIOB_ODR     (*(volatile uint32_t*)0x48000414)
+#define GPIOA_MODER   (*(volatile uint32_t*)0x48000000)
+#define GPIOA_ODR     (*(volatile uint32_t*)0x48000014)
+
+const uint8_t segLUT[10] = {
+    ~0x3F, ~0x06, ~0x5B, ~0x4F, ~0x66,
+    ~0x6D, ~0x7D, ~0x07, ~0x7F, ~0x6F
+};
+
+// Delay (adjust if too fast/slow)
+void delay_ms(uint32_t ms) {
+    for (volatile uint32_t i = 0; i < ms * 1000; i++);
+}
+
+void display_number(uint8_t number) {
+    uint8_t tens = number / 10;
+    uint8_t ones = number % 10;
+
+    for (int i = 0; i < 100; i++)  // Repeat to simulate persistence
+    {
+        // Show tens on display 1 (PA8 high, PA9 low)
+        GPIOA_ODR |= (1 << 8);      // Enable display 1
+        GPIOA_ODR &= ~(1 << 9);     // Disable display 2
+        GPIOB_ODR = (GPIOB_ODR & ~0xFF) | segLUT[tens];
+        delay_ms(2);
+
+        // Show ones on display 2 (PA9 high, PA8 low)
+        GPIOA_ODR |= (1 << 9);      // Enable display 2
+        GPIOA_ODR &= ~(1 << 8);     // Disable display 1
+        GPIOB_ODR = (GPIOB_ODR & ~0xFF) | segLUT[ones];
+        delay_ms(2);
+    }
+}
+
+int main(void)
+{
+    // Enable clocks for GPIOA and GPIOB
+    RCC_AHB2ENR |= (1 << 0);  // GPIOA
+    RCC_AHB2ENR |= (1 << 1);  // GPIOB
+
+    // Set PB0–PB7 as output
+    GPIOB_MODER &= ~(0xFFFF);
+    GPIOB_MODER |= 0x5555;
+
+    // Set PA8 and PA9 as output
+    GPIOA_MODER &= ~(0b11 << 16);  // Clear MODER8
+    GPIOA_MODER &= ~(0b11 << 18);  // Clear MODER9
+    GPIOA_MODER |= (0b01 << 16);   // Set PA8 as output
+    GPIOA_MODER |= (0b01 << 18);   // Set PA9 as output
+
+    while (1)
+    {
+        for (uint8_t i = 0; i <= 99; i++) {
+            display_number(i);
+        }
+    }
+}
