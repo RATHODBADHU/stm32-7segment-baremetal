@@ -1,0 +1,68 @@
+#include <stdint.h>
+// Function prototypes
+void delay_ms(uint32_t ms);
+void display_digit(uint8_t digit);
+
+// Define peripheral register addresses as pointers
+uint32_t *pRCC_AHB2ENR  =   (uint32_t*) 0x4002104C;
+uint32_t *pGPIOB_MODER  =   (uint32_t*) 0x48000400;
+uint32_t *pGPIOB_ODR    =   (uint32_t*) 0x48000414;
+
+// Digit encoding for common anode (inverted patterns)
+const uint8_t segLUT[10] = {
+    ~0x3F, // 0
+    ~0x06, // 1
+    ~0x5B, // 2
+    ~0x4F, // 3
+    ~0x66, // 4
+    ~0x6D, // 5
+    ~0x7D, // 6
+    ~0x07, // 7
+    ~0x7F, // 8
+    ~0x6F  // 9
+};
+
+
+
+int main(void)
+{
+    // Enable the clock for GPIOB
+    *pRCC_AHB2ENR |= (1 << 1);  // Set bit 1
+
+    // Set PB0–PB7 as output (MODER = 01)
+    *pGPIOB_MODER &= ~(0xFFFF);      // Clear bits for PB0–PB7
+    *pGPIOB_MODER |=  (0x5555);      // Set bits: 01 for each pin
+ /*   *pGPIOB_MODER |=  (1<<0);
+    *pGPIOB_MODER |=  (1<<2);
+    *pGPIOB_MODER |=  (1<<4);
+    *pGPIOB_MODER |=  (1<<6);
+    *pGPIOB_MODER |=  (1<<8);
+    *pGPIOB_MODER |=  (1<<10);
+    *pGPIOB_MODER |=  (1<<12);
+    *pGPIOB_MODER |=  (1<<14);
+*/
+    while (1)
+    {
+        for (uint8_t i = 0; i <= 9; i++)  // Display 1 to 9
+        {
+            display_digit(i);
+            delay_ms(1200000);
+        }
+    }
+}
+
+// Function to write digit pattern to 7-segment
+void display_digit(uint8_t digit)
+{
+    if (digit < 10)
+    {
+        *pGPIOB_ODR &= ~(0xFF);          // Clear PB0–PB7
+        *pGPIOB_ODR |= segLUT[digit];   // Write digit pattern
+    }
+}
+
+// Delay function (blocking)
+void delay_ms(uint32_t ms)
+{
+    for (uint32_t i = 0; i<ms; i++);
+}
